@@ -107,3 +107,11 @@ def test_missing_key_shows_setup(monkeypatch):
     assert not at.exception
     assert any("Setup needed" in w.value for w in at.warning)
     assert len(at.chat_input) == 0
+
+
+def test_httpx_request_logs_are_silenced():
+    # The Telegram request URL contains the bot token; INFO request logs would leak it.
+    import logging
+
+    AppTest.from_file(str(APP)).run()
+    assert logging.getLogger("httpx").getEffectiveLevel() >= logging.WARNING

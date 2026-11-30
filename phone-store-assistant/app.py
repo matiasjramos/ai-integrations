@@ -14,6 +14,8 @@ from phone_store_assistant.notifier import build_notifier
 from phone_store_assistant.tools import ToolExecutor
 
 logging.basicConfig(level=logging.INFO)
+# httpx logs every request URL at INFO, and the Telegram URL embeds the bot token.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
 # Env var names only; values are never read into the UI (presence check).
