@@ -77,7 +77,8 @@ model = settings.gemini_model if settings.llm_provider == "gemini" else settings
 with st.sidebar:
     st.subheader("Session")
     st.write(f"Provider: `{settings.llm_provider}`")
-    st.write(f"Model: `{model}`")
+    # Show the model that actually answered (the fallback may have kicked in).
+    st.write(f"Model: `{getattr(session, 'last_model', None) or model}`")
     source = getattr(catalog, "last_source", None) if isinstance(catalog, FallbackCatalog) else None
     st.write(f"Catalog source: `{source or 'json'}`")
     usage = getattr(session, "usage", None)
@@ -116,5 +117,6 @@ if prompt := st.chat_input("Ask about phones..."):
     else:
         st.session_state["messages"].append({"role": "user", "content": prompt})
         st.session_state["messages"].append({"role": "assistant", "content": reply})
-        with st.chat_message("assistant"):
-            st.markdown(reply)
+        # The sidebar was drawn before this turn ran (Streamlit executes top to bottom),
+        # so redraw the page to show the new lead, token usage and answering model.
+        st.rerun()

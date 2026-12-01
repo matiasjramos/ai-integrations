@@ -115,3 +115,31 @@ def test_httpx_request_logs_are_silenced():
 
     AppTest.from_file(str(APP)).run()
     assert logging.getLogger("httpx").getEffectiveLevel() >= logging.WARNING
+
+
+class LeadCreatingSession(FakeSession):
+    """Mimics a turn that saves a lead and is answered by the fallback model."""
+
+    def __init__(self, db_path):
+        super().__init__()
+        self.db_path, self.last_model = db_path, "primary-model"
+
+    def send(self, text):
+        from phone_store_assistant.leads import SqliteLeadRepository
+        from phone_store_assistant.models import Lead
+
+        SqliteLeadRepository(self.db_path).save(Lead("Juan", "3511234567", "SAM-A55-256", "buy"))
+        self.usage = {"input_tokens": 100, "output_tokens": 20}
+        self.last_model = "fallback-model"
+        return self.reply
+
+
+def test_sidebar_reflects_the_turn_just_sent(monkeypatch, tmp_path):
+    at = _run(monkeypatch, LeadCreatingSession(str(tmp_path / "leads.db")))
+    at.chat_input[0].set_value("Quiero el A55").run()
+    assert not at.exception
+    sidebar_text = " ".join(m.value for m in at.sidebar.markdown)
+    assert "SAM-A55-256" in sidebar_text
+    assert "fallback-model" in sidebar_text
+    assert at.sidebar.json[0].value.find("100") != -1
+    assert "Hello from the fake assistant" in [m.markdown[0].value for m in at.chat_message]
