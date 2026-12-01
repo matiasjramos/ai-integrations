@@ -102,6 +102,15 @@ def test_sheets_coerces_numeric_columns(monkeypatch):
     assert (p.storage_gb, p.price_ars, p.stock) == (128, 1299999, 3)
 
 
+def test_sheets_headers_tolerate_stray_spaces_and_case(monkeypatch):
+    # Sellers edit the sheet by hand: "id " or "Brand" must still match.
+    rows = [{"id ": "X1", " Brand": "Apple", "MODEL": "iPhone", "storage_gb": 128,
+             "price_ars": 1, "stock": 1}]
+    monkeypatch.setitem(sys.modules, "gspread", _fake_gspread(rows))
+    [p] = SheetsCatalog("sa.json", "sheet-id", "catalog").list_products()
+    assert (p.id, p.brand, p.model) == ("X1", "Apple", "iPhone")
+
+
 def test_sheets_malformed_row_raises(monkeypatch):
     rows = [{"id": "X1", "brand": "Apple", "model": "iPhone", "storage_gb": "abc",
              "price_ars": 1, "stock": 1}]

@@ -24,6 +24,8 @@ class CatalogRepository(Protocol):
 
 def _to_product(row: dict, index: int) -> Product:
     """Validate one raw row. Sheets returns numbers as str/float/int depending on cell format."""
+    # Headers are typed by hand in the sheet: ignore stray spaces and case ("id " -> "id").
+    row = {str(k).strip().lower(): v for k, v in row.items()}
     try:
         values = {f: str(row[f]).strip() for f in _STR_FIELDS}
         values.update({f: int(float(str(row[f]).replace(",", "").strip())) for f in _INT_FIELDS})
