@@ -81,6 +81,8 @@ Strategy: ask-on-risk. Forecast ~600 authored lines incl. tests → slices per t
 
 - T5 closed (2026-12-01): real Telegram notification received for a lead created from the UI (Gemini, fallback model). Found and fixed: httpx INFO logs leaked the bot token in the request URL (68f58b7); sidebar was stale after a turn because Streamlit renders top to bottom, now st.rerun() + answering model shown. Secret scan of full history clean; pushed to GitHub.
 
+- Live Google Sheets verified (2026-12-01): service account with Reader share only, no project roles. First load fell back to JSON because header A1 was "id " (trailing space); catalog headers are now normalized (strip + lowercase) in ad8709d, 124 tests pass. UI confirmed: catalog source `primary`, Galaxy A55 answered at the sheet price (599999).
+
 ## Next step
 
-T5: user creates .env.example/.env with free Gemini key, runs `streamlit run app.py`; then secret scan before push.
+Push pending commits, add a root README for the monorepo, open the PR feat/phone-store-assistant -> main. Optional: Streamlit Community Cloud deploy (service-account JSON in Secrets).
