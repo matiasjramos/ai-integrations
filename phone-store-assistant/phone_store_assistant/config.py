@@ -5,6 +5,7 @@ the SDKs read them themselves,
 so the key never travels through our own objects (or logs).
 """
 
+import json
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -33,6 +34,8 @@ class Settings:
     max_tool_iterations: int = 6
     # Used when the primary model is overloaded (503) or rate limited (429).
     gemini_fallback_model: str | None = "gemini-3.5-flash-lite"
+    # Parsed GOOGLE_SERVICE_ACCOUNT_JSON (hosted deploys have no key file to point at).
+    google_service_account_info: dict | None = None
 
 
 def _get(name: str, default: str | None = None) -> str | None:
@@ -55,6 +58,16 @@ def load_settings() -> Settings:
         raise ValueError("MAX_TOOL_ITERATIONS must be an integer") from None
     if max_iterations < 1:
         raise ValueError("MAX_TOOL_ITERATIONS must be >= 1")
+    account_info = None
+    raw_account = _get("GOOGLE_SERVICE_ACCOUNT_JSON")
+    if raw_account:
+        try:
+            account_info = json.loads(raw_account)
+        except ValueError:
+            account_info = None
+        if not isinstance(account_info, dict):
+            # Never echo the content: it is a private key.
+            raise ValueError("GOOGLE_SERVICE_ACCOUNT_JSON is not valid JSON") from None
     # Resolve relative to the project, not the cwd, so it works from any launch dir.
     catalog_path = Path(_get("CATALOG_JSON_PATH") or PROJECT_DIR / "data" / "catalog.json")
     return Settings(
@@ -65,6 +78,7 @@ def load_settings() -> Settings:
         anthropic_model=_get("CLAUDE_MODEL", "claude-opus-5-5"),
         effort=effort,
         google_service_account_file=_get("GOOGLE_SERVICE_ACCOUNT_FILE"),
+        google_service_account_info=account_info,
         google_sheet_id=_get("GOOGLE_SHEET_ID"),
         google_sheet_worksheet=_get("GOOGLE_SHEET_WORKSHEET", "catalog"),
         telegram_bot_token=_get("TELEGRAM_BOT_TOKEN"),

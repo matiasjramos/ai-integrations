@@ -6,7 +6,7 @@ from phone_store_assistant.config import load_settings
 ENV_NAMES = [
     "CLAUDE_MODEL", "CLAUDE_EFFORT", "GOOGLE_SERVICE_ACCOUNT_FILE", "GOOGLE_SHEET_ID",
     "GOOGLE_SHEET_WORKSHEET", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "LEADS_DB_PATH",
-    "CATALOG_JSON_PATH",
+    "CATALOG_JSON_PATH", "GOOGLE_SERVICE_ACCOUNT_JSON",
 ]
 
 
@@ -56,3 +56,19 @@ def test_invalid_effort_raises(monkeypatch):
     monkeypatch.setenv("CLAUDE_EFFORT", "extreme")
     with pytest.raises(ValueError):
         load_settings()
+
+
+def test_service_account_json_is_parsed(monkeypatch):
+    monkeypatch.setenv("GOOGLE_SERVICE_ACCOUNT_JSON", '{"client_email": "bot@example.com"}')
+    assert load_settings().google_service_account_info == {"client_email": "bot@example.com"}
+    monkeypatch.delenv("GOOGLE_SERVICE_ACCOUNT_JSON")
+    assert load_settings().google_service_account_info is None
+
+
+@pytest.mark.parametrize("raw", ["{not json SECRET-KEY", '["SECRET-KEY"]', '"SECRET-KEY"'])
+def test_invalid_service_account_json_raises_without_secret(monkeypatch, raw):
+    monkeypatch.setenv("GOOGLE_SERVICE_ACCOUNT_JSON", raw)
+    with pytest.raises(ValueError, match="GOOGLE_SERVICE_ACCOUNT_JSON is not valid JSON") as ei:
+        load_settings()
+    assert "SECRET" not in str(ei.value)
+    assert ei.value.__suppress_context__

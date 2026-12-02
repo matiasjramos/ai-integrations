@@ -91,6 +91,7 @@ def _fake_gspread(records):
 
     mod = types.ModuleType("gspread")
     mod.service_account = lambda filename: Client()
+    mod.service_account_from_dict = lambda info: Client()
     return mod
 
 
@@ -134,3 +135,29 @@ def test_build_catalog_selection(json_path):
         _settings(json_path, google_service_account_file="sa.json", google_sheet_id="id")
     )
     assert isinstance(both, FallbackCatalog)
+
+
+def test_sheets_uses_json_credentials_when_given(monkeypatch):
+    calls = []
+    mod = _fake_gspread([{"id": "X1", "brand": "A", "model": "M", "storage_gb": 1,
+                          "price_ars": 1, "stock": 1}])
+    inner = mod.service_account_from_dict
+    mod.service_account_from_dict = lambda info: (calls.append(("dict", info)), inner(info))[1]
+    mod.service_account = lambda filename: pytest.fail("key file must not be used")
+    monkeypatch.setitem(sys.modules, "gspread", mod)
+    info = {"client_email": "bot@example.com"}
+    [p] = SheetsCatalog(None, "sheet-id", "catalog", credentials_info=info).list_products()
+    assert p.id == "X1"
+    assert calls == [("dict", info)]
+
+
+def test_build_catalog_prefers_inline_credentials(json_path):
+    info = {"client_email": "bot@example.com"}
+    only_info = build_catalog(_settings(json_path, google_service_account_info=info,
+                                        google_sheet_id="id"))
+    assert isinstance(only_info, FallbackCatalog)
+    both = build_catalog(_settings(json_path, google_service_account_file="sa.json",
+                                   google_service_account_info=info, google_sheet_id="id"))
+    assert both.primary.credentials_info == info
+    no_sheet = build_catalog(_settings(json_path, google_service_account_info=info))
+    assert isinstance(no_sheet, JsonCatalog)
