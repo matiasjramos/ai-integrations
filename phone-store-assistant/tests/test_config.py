@@ -7,6 +7,7 @@ ENV_NAMES = [
     "CLAUDE_MODEL", "CLAUDE_EFFORT", "GOOGLE_SERVICE_ACCOUNT_FILE", "GOOGLE_SHEET_ID",
     "GOOGLE_SHEET_WORKSHEET", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "LEADS_DB_PATH",
     "CATALOG_JSON_PATH", "GOOGLE_SERVICE_ACCOUNT_JSON",
+    "MAX_USER_MESSAGES", "PUBLIC_DEMO",
 ]
 
 
@@ -72,3 +73,29 @@ def test_invalid_service_account_json_raises_without_secret(monkeypatch, raw):
         load_settings()
     assert "SECRET" not in str(ei.value)
     assert ei.value.__suppress_context__
+
+
+def test_demo_guards_default_off():
+    s = load_settings()
+    assert s.max_user_messages == 0
+    assert s.public_demo is False
+
+
+def test_max_user_messages_parsed(monkeypatch):
+    monkeypatch.setenv("MAX_USER_MESSAGES", "5")
+    assert load_settings().max_user_messages == 5
+
+
+@pytest.mark.parametrize("raw", ["-1", "abc", "1.5"])
+def test_invalid_max_user_messages_raises(monkeypatch, raw):
+    monkeypatch.setenv("MAX_USER_MESSAGES", raw)
+    with pytest.raises(ValueError, match="MAX_USER_MESSAGES"):
+        load_settings()
+
+
+@pytest.mark.parametrize("raw,expected", [("1", True), ("true", True), ("YES", True),
+                                          ("True", True), ("0", False), ("no", False),
+                                          ("off", False), ("", False)])
+def test_public_demo_parsing(monkeypatch, raw, expected):
+    monkeypatch.setenv("PUBLIC_DEMO", raw)
+    assert load_settings().public_demo is expected

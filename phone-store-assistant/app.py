@@ -86,23 +86,33 @@ with st.sidebar:
         st.write("Token usage")
         st.json(usage)
     st.button("New conversation", on_click=_reset)
-    with st.expander("Recent leads (seller view)"):
-        try:
-            recent = leads.list_recent(10)
-        except Exception as exc:  # a broken leads DB must not take the chat down
-            logger.error("Recent leads query failed: %s", type(exc).__name__)
-            st.warning("Could not load recent leads.")
-            recent = None
-        if recent == []:
-            st.write("No leads yet.")
-        for lead in recent or []:
-            st.write(f"{lead.name} | {lead.product_id} | {lead.created_at:%Y-%m-%d %H:%M}")
+    if settings.public_demo:
+        # Visitors must not see other people's leads (and we don't even query them).
+        st.caption("Leads are sent to the seller's private channel.")
+    else:
+        with st.expander("Recent leads (seller view)"):
+            try:
+                recent = leads.list_recent(10)
+            except Exception as exc:  # a broken leads DB must not take the chat down
+                logger.error("Recent leads query failed: %s", type(exc).__name__)
+                st.warning("Could not load recent leads.")
+                recent = None
+            if recent == []:
+                st.write("No leads yet.")
+            for lead in recent or []:
+                st.write(f"{lead.name} | {lead.product_id} | {lead.created_at:%Y-%m-%d %H:%M}")
 
 for msg in st.session_state["messages"]:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
 
-if prompt := st.chat_input("Ask about phones..."):
+# Not cleared by "New conversation": the cap is per browser session, not per chat.
+sent = st.session_state.get("user_message_count", 0)
+cap_reached = bool(settings.max_user_messages) and sent >= settings.max_user_messages
+if cap_reached:
+    st.info("Demo limit for this session reached. Reload the page to start a new session.")
+
+if not cap_reached and (prompt := st.chat_input("Ask about phones...")):
     # The slot lets us retract the bubble: a failed turn is rolled back in the session
     # (and dropped from our history), so it must not stay on screen without a reply.
     user_slot = st.empty()
@@ -115,6 +125,7 @@ if prompt := st.chat_input("Ask about phones..."):
         user_slot.empty()
         st.error(str(exc))  # ChatError messages are safe by contract
     else:
+        st.session_state["user_message_count"] = sent + 1
         st.session_state["messages"].append({"role": "user", "content": prompt})
         st.session_state["messages"].append({"role": "assistant", "content": reply})
         # The sidebar was drawn before this turn ran (Streamlit executes top to bottom),

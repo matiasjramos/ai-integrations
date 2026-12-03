@@ -15,6 +15,7 @@ from dotenv import load_dotenv
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 VALID_EFFORTS = {"low", "medium", "high"}
 VALID_PROVIDERS = {"gemini", "claude"}
+_TRUE_VALUES = {"1", "true", "yes"}
 
 
 @dataclass(frozen=True)
@@ -36,6 +37,9 @@ class Settings:
     gemini_fallback_model: str | None = "gemini-3.5-flash-lite"
     # Parsed GOOGLE_SERVICE_ACCOUNT_JSON (hosted deploys have no key file to point at).
     google_service_account_info: dict | None = None
+    # Public demo guards: 0 = unlimited user messages per browser session.
+    max_user_messages: int = 0
+    public_demo: bool = False
 
 
 def _get(name: str, default: str | None = None) -> str | None:
@@ -58,6 +62,13 @@ def load_settings() -> Settings:
         raise ValueError("MAX_TOOL_ITERATIONS must be an integer") from None
     if max_iterations < 1:
         raise ValueError("MAX_TOOL_ITERATIONS must be >= 1")
+    try:
+        max_user_messages = int(_get("MAX_USER_MESSAGES", "0"))
+    except ValueError:
+        raise ValueError("MAX_USER_MESSAGES must be an integer") from None
+    if max_user_messages < 0:
+        raise ValueError("MAX_USER_MESSAGES must be >= 0")
+    public_demo = (_get("PUBLIC_DEMO", "") or "").strip().lower() in _TRUE_VALUES
     account_info = None
     raw_account = _get("GOOGLE_SERVICE_ACCOUNT_JSON")
     if raw_account:
@@ -79,6 +90,8 @@ def load_settings() -> Settings:
         effort=effort,
         google_service_account_file=_get("GOOGLE_SERVICE_ACCOUNT_FILE"),
         google_service_account_info=account_info,
+        max_user_messages=max_user_messages,
+        public_demo=public_demo,
         google_sheet_id=_get("GOOGLE_SHEET_ID"),
         google_sheet_worksheet=_get("GOOGLE_SHEET_WORKSHEET", "catalog"),
         telegram_bot_token=_get("TELEGRAM_BOT_TOKEN"),
