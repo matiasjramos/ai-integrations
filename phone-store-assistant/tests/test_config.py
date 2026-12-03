@@ -66,6 +66,11 @@ def test_service_account_json_is_parsed(monkeypatch):
     assert load_settings().google_service_account_info is None
 
 
+def test_service_account_info_is_not_in_repr(monkeypatch):
+    monkeypatch.setenv("GOOGLE_SERVICE_ACCOUNT_JSON", '{"private_key": "SECRET-KEY"}')
+    assert "SECRET-KEY" not in repr(load_settings())
+
+
 @pytest.mark.parametrize("raw", ["{not json SECRET-KEY", '["SECRET-KEY"]', '"SECRET-KEY"'])
 def test_invalid_service_account_json_raises_without_secret(monkeypatch, raw):
     monkeypatch.setenv("GOOGLE_SERVICE_ACCOUNT_JSON", raw)

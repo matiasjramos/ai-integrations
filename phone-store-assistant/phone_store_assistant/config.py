@@ -7,7 +7,7 @@ so the key never travels through our own objects (or logs).
 
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -36,7 +36,8 @@ class Settings:
     # Used when the primary model is overloaded (503) or rate limited (429).
     gemini_fallback_model: str | None = "gemini-3.5-flash-lite"
     # Parsed GOOGLE_SERVICE_ACCOUNT_JSON (hosted deploys have no key file to point at).
-    google_service_account_info: dict | None = None
+    # repr=False: it holds a private key, so logging Settings must not print it.
+    google_service_account_info: dict | None = field(default=None, repr=False)
     # Public demo guards: 0 = unlimited user messages per browser session.
     max_user_messages: int = 0
     public_demo: bool = False
