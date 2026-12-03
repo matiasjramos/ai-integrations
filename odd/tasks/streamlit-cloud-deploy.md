@@ -68,6 +68,14 @@ Publish the phone-store assistant on Streamlit Community Cloud so a recruiter ca
 - D1 + D2 done: 150 passed (parent re-ran `.venv/Scripts/python -m pytest -q`). The user must add `GOOGLE_SERVICE_ACCOUNT_JSON`, `MAX_USER_MESSAGES` and `PUBLIC_DEMO` to `.env.example` (the hook blocks agent access).
 - Review assess 831f0df..c5c7124: high risk, review due.
 
+- The first assess ran with the feature doc untracked, so it failed closed as high risk. After committing the doc it reads medium, under budget (293 lines); after D3 it is 330 lines, still under budget. No review was due.
+- D3 docs done in 5b59235:
+  - README deploy section plus the three new config rows;
+  - `.streamlit/secrets.toml.example`;
+  - `**/.streamlit/secrets.toml` added to `.gitignore`.
+- Verified with tomllib: a key JSON inside a TOML literal string (`'''`) parses, but a basic string (`"""`) breaks the JSON.
+- Pending: the user deploys and confirms.
+
 ## Next step
 
-Native review of 831f0df..HEAD, then D3.
+Push the branch, open PR #2, the user merges, then deploys from main and confirms the app answers from the sheet.
