@@ -22,3 +22,6 @@ venv/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Streamlit secrets (local copy of the Cloud secrets)
+**/.streamlit/secrets.toml
