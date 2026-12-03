@@ -5,8 +5,9 @@ the SDKs read them themselves,
 so the key never travels through our own objects (or logs).
 """
 
+import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -14,6 +15,7 @@ from dotenv import load_dotenv
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 VALID_EFFORTS = {"low", "medium", "high"}
 VALID_PROVIDERS = {"gemini", "claude"}
+_TRUE_VALUES = {"1", "true", "yes"}
 
 
 @dataclass(frozen=True)
@@ -33,6 +35,12 @@ class Settings:
     max_tool_iterations: int = 6
     # Used when the primary model is overloaded (503) or rate limited (429).
     gemini_fallback_model: str | None = "gemini-3.5-flash-lite"
+    # Parsed GOOGLE_SERVICE_ACCOUNT_JSON (hosted deploys have no key file to point at).
+    # repr=False: it holds a private key, so logging Settings must not print it.
+    google_service_account_info: dict | None = field(default=None, repr=False)
+    # Public demo guards: 0 = unlimited user messages per browser session.
+    max_user_messages: int = 0
+    public_demo: bool = False
 
 
 def _get(name: str, default: str | None = None) -> str | None:
@@ -55,6 +63,23 @@ def load_settings() -> Settings:
         raise ValueError("MAX_TOOL_ITERATIONS must be an integer") from None
     if max_iterations < 1:
         raise ValueError("MAX_TOOL_ITERATIONS must be >= 1")
+    try:
+        max_user_messages = int(_get("MAX_USER_MESSAGES", "0"))
+    except ValueError:
+        raise ValueError("MAX_USER_MESSAGES must be an integer") from None
+    if max_user_messages < 0:
+        raise ValueError("MAX_USER_MESSAGES must be >= 0")
+    public_demo = (_get("PUBLIC_DEMO", "") or "").strip().lower() in _TRUE_VALUES
+    account_info = None
+    raw_account = _get("GOOGLE_SERVICE_ACCOUNT_JSON")
+    if raw_account:
+        try:
+            account_info = json.loads(raw_account)
+        except ValueError:
+            account_info = None
+        if not isinstance(account_info, dict):
+            # Never echo the content: it is a private key.
+            raise ValueError("GOOGLE_SERVICE_ACCOUNT_JSON is not valid JSON") from None
     # Resolve relative to the project, not the cwd, so it works from any launch dir.
     catalog_path = Path(_get("CATALOG_JSON_PATH") or PROJECT_DIR / "data" / "catalog.json")
     return Settings(
@@ -65,6 +90,9 @@ def load_settings() -> Settings:
         anthropic_model=_get("CLAUDE_MODEL", "claude-opus-5-5"),
         effort=effort,
         google_service_account_file=_get("GOOGLE_SERVICE_ACCOUNT_FILE"),
+        google_service_account_info=account_info,
+        max_user_messages=max_user_messages,
+        public_demo=public_demo,
         google_sheet_id=_get("GOOGLE_SHEET_ID"),
         google_sheet_worksheet=_get("GOOGLE_SHEET_WORKSHEET", "catalog"),
         telegram_bot_token=_get("TELEGRAM_BOT_TOKEN"),

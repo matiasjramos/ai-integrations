@@ -88,12 +88,29 @@ API keys (`GEMINI_API_KEY`/`GOOGLE_API_KEY`, `ANTHROPIC_API_KEY`) are read by th
 | `CLAUDE_EFFORT`               | `medium`                | `low`, `medium` or `high`                                                  |
 | `MAX_TOOL_ITERATIONS`         | `6`                     | Max model calls per user message                                           |
 | `GOOGLE_SERVICE_ACCOUNT_FILE` | unset                   | Service-account JSON path                                                  |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | unset                   | Service-account JSON content (hosted deploys); wins over the file          |
 | `GOOGLE_SHEET_ID`             | unset                   | Spreadsheet id                                                             |
 | `GOOGLE_SHEET_WORKSHEET`      | `catalog`               | Worksheet name                                                             |
 | `TELEGRAM_BOT_TOKEN`          | unset                   | Bot token (unset: notifications are logged only)                           |
 | `TELEGRAM_CHAT_ID`            | unset                   | Seller chat id                                                             |
 | `LEADS_DB_PATH`               | `leads.db`              | SQLite file                                                                |
 | `CATALOG_JSON_PATH`           | `data/catalog.json`     | JSON fallback catalog                                                      |
+| `PUBLIC_DEMO`                 | `false`                 | `true` hides the seller view (recent leads)                                |
+| `MAX_USER_MESSAGES`           | `0`                     | Messages per browser session; `0` is unlimited                             |
+
+## Deploy (Streamlit Community Cloud)
+
+1. At [share.streamlit.io](https://share.streamlit.io), create an app from this repo, with branch `main` and main file `phone-store-assistant/app.py`.
+2. In **Advanced settings**, pick the same Python version you use locally. Then paste your secrets, using [`.streamlit/secrets.toml.example`](.streamlit/secrets.toml.example) as the template.
+3. Paste the service-account key into `GOOGLE_SERVICE_ACCOUNT_JSON` inside `'''` (single quotes). Double quotes turn the `\n` escapes in `private_key` into real newlines, and the JSON breaks.
+
+A public link is open to anyone, so the template:
+
+- enables `PUBLIC_DEMO`, which keeps visitors from seeing each other's leads;
+- caps messages per session, which protects the free-tier quota;
+- leaves Telegram unset, so visitors cannot spam the seller.
+
+SQLite on Community Cloud is ephemeral, which is fine for demo leads.
 
 ## Evaluation
 

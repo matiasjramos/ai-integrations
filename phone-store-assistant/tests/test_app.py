@@ -31,7 +31,7 @@ def env(monkeypatch, tmp_path):
     monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
     monkeypatch.setenv("LEADS_DB_PATH", str(tmp_path / "leads.db"))
     for name in ("GOOGLE_SERVICE_ACCOUNT_FILE", "GOOGLE_SHEET_ID", "TELEGRAM_BOT_TOKEN",
-                 "TELEGRAM_CHAT_ID"):
+                 "TELEGRAM_CHAT_ID", "MAX_USER_MESSAGES", "PUBLIC_DEMO"):
         monkeypatch.delenv(name, raising=False)
     st.cache_resource.clear()  # resources are cached per process; isolate tests
     yield
@@ -143,3 +143,60 @@ def test_sidebar_reflects_the_turn_just_sent(monkeypatch, tmp_path):
     assert "fallback-model" in sidebar_text
     assert at.sidebar.json[0].value.find("100") != -1
     assert "Hello from the fake assistant" in [m.markdown[0].value for m in at.chat_message]
+
+
+def test_message_cap_hides_input_and_shows_info(monkeypatch):
+    monkeypatch.setenv("MAX_USER_MESSAGES", "2")
+    at = _run(monkeypatch, FakeSession())
+    at.chat_input[0].set_value("one").run()
+    assert len(at.chat_input) == 1 and not at.info
+    at.chat_input[0].set_value("two").run()
+    assert not at.exception
+    assert len(at.chat_input) == 0
+    assert any("limit" in i.value for i in at.info)
+
+
+def test_message_cap_survives_new_conversation(monkeypatch):
+    monkeypatch.setenv("MAX_USER_MESSAGES", "1")
+    at = _run(monkeypatch, FakeSession())
+    at.chat_input[0].set_value("one").run()
+    at.sidebar.button[0].click().run()  # "New conversation"
+    assert at.session_state["messages"] == []
+    assert len(at.chat_input) == 0
+    assert any("limit" in i.value for i in at.info)
+
+
+def test_failed_turn_does_not_count_toward_cap(monkeypatch):
+    monkeypatch.setenv("MAX_USER_MESSAGES", "1")
+    at = _run(monkeypatch, FakeSession(error=ChatError("Service unavailable, try again.")))
+    at.chat_input[0].set_value("hi").run()
+    assert len(at.chat_input) == 1
+    assert not at.info
+
+
+def test_no_cap_by_default(monkeypatch):
+    at = _run(monkeypatch, FakeSession())
+    for text in ("a", "b", "c"):
+        at.chat_input[0].set_value(text).run()
+    assert len(at.chat_input) == 1
+    assert not at.info
+
+
+def test_leads_expander_visible_by_default(monkeypatch):
+    at = _run(monkeypatch, FakeSession())
+    assert [e.label for e in at.sidebar.expander] == ["Recent leads (seller view)"]
+
+
+def test_public_demo_hides_leads_and_skips_query(monkeypatch):
+    from phone_store_assistant.leads import SqliteLeadRepository
+
+    def boom(self, *a, **k):
+        raise AssertionError("leads must not be queried in public demo mode")
+
+    monkeypatch.setattr(SqliteLeadRepository, "list_recent", boom)
+    monkeypatch.setenv("PUBLIC_DEMO", "true")
+    at = _run(monkeypatch, FakeSession())
+    assert not at.exception
+    assert len(at.sidebar.expander) == 0
+    assert any("private channel" in c.value for c in at.sidebar.caption)
+    assert len(at.chat_input) == 1
