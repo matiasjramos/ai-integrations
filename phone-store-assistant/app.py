@@ -13,7 +13,8 @@ from phone_store_assistant.leads import SqliteLeadRepository
 from phone_store_assistant.notifier import build_notifier
 from phone_store_assistant.tools import ToolExecutor
 
-logging.basicConfig(level=logging.INFO)
+# Timestamps let hosted logs answer "where did the time go?".
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 # httpx logs every request URL at INFO, and the Telegram URL embeds the bot token.
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)

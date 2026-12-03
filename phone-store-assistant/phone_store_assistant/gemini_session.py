@@ -125,11 +125,16 @@ class GeminiChatSession:
         models = available or self._models  # all cooling down: try them anyway
         for i, model in enumerate(models):
             self.last_model = model
+            started = self._clock()
             try:
-                return self._client.models.generate_content(
+                response = self._client.models.generate_content(
                     model=model, contents=self._history, config=self._config,
                 )
+                logger.info("Gemini %s answered in %.1fs", model, self._clock() - started)
+                return response
             except errors.APIError as exc:
+                logger.info("Gemini %s failed in %.1fs (code=%s)",
+                            model, self._clock() - started, getattr(exc, "code", None))
                 if getattr(exc, "code", None) not in _TRANSIENT_CODES:
                     raise
                 self._cooldown_until[model] = self._clock() + _COOLDOWN_SECONDS

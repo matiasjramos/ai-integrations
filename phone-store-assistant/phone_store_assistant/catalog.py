@@ -2,6 +2,7 @@
 
 import json
 import logging
+import time
 from pathlib import Path
 from typing import Protocol
 
@@ -65,12 +66,15 @@ class SheetsCatalog:
         # Lazy import: JSON-only runs and tests don't need gspread configured.
         import gspread
 
+        started = time.monotonic()
         if self.credentials_info:
             client = gspread.service_account_from_dict(self.credentials_info)
         else:
             client = gspread.service_account(filename=self.service_account_file)
         ws = client.open_by_key(self.sheet_id).worksheet(self.worksheet)
-        return [_to_product(r, i) for i, r in enumerate(ws.get_all_records())]
+        records = ws.get_all_records()
+        logger.info("Sheets catalog read in %.1fs (%d rows)", time.monotonic() - started, len(records))
+        return [_to_product(r, i) for i, r in enumerate(records)]
 
 
 class FallbackCatalog:

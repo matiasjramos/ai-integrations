@@ -171,6 +171,23 @@ def test_all_models_cooling_down_still_tries_them():
     assert client.calls[-1]["model"] == "gemini-3.8-flash"
 
 
+def test_each_model_call_logs_its_duration(caplog):
+    clock = Clock()
+    s, client = session([overloaded(), text_reply("hola!")],
+                        fallback_model="gemini-2.5-flash", clock=clock)
+    original = client.generate_content
+
+    def slow_call(**kwargs):
+        clock.now += 2.5  # every request takes 2.5s of fake time
+        return original(**kwargs)
+
+    client.generate_content = slow_call
+    with caplog.at_level("INFO", logger="phone_store_assistant.gemini_session"):
+        s.send("hola")
+    assert "Gemini gemini-3.8-flash failed in 2.5s (code=503)" in caplog.text
+    assert "Gemini gemini-2.5-flash answered in 2.5s" in caplog.text
+
+
 def test_config_errors_do_not_trigger_fallback():
     s, client = session([errors.APIError(404, {"error": {"message": "x"}})],
                         fallback_model="gemini-2.5-flash")
