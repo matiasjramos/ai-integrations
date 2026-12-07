@@ -38,11 +38,15 @@ def create_chat_session(settings: Settings, executor: ToolExecutor, client=None)
         )
     if settings.llm_provider == "gemini":
         from google import genai
+        from google.genai import types
 
         from .gemini_session import GeminiChatSession
 
         return GeminiChatSession(
-            client or genai.Client(), settings.gemini_model, executor,
+            client or genai.Client(http_options=types.HttpOptions(
+                timeout=int(settings.gemini_timeout_seconds * 1000),  # SDK expects milliseconds
+            )),
+            settings.gemini_model, executor,
             settings.max_tool_iterations,
             fallback_model=settings.gemini_fallback_model,
         )

@@ -16,10 +16,29 @@ from .tools import TOOL_SPECS, ToolExecutor
 
 logger = logging.getLogger(__name__)
 
+
+def _timeout_types() -> tuple[type[BaseException], ...]:
+    """Timeout classes the SDK may raise: httpx and its httpx2 fork are unrelated hierarchies.
+
+    A timeout is not an OSError, so it needs its own handler.
+    """
+    found: list[type[BaseException]] = []
+    for name in ("httpx", "httpx2"):
+        try:
+            module = __import__(name)
+        except ImportError:
+            continue
+        found.append(module.TimeoutException)
+    return tuple(found)
+
+
+_TIMEOUT_ERRORS = _timeout_types()
+
 _LIMIT_MSG = "Sorry, I couldn't complete that request. Could you rephrase or try again?"
 _EMPTY_MSG = "Sorry, I couldn't generate an answer. Please try again."
 _TRANSIENT_CODES = {429, 503}  # rate limit / overloaded: retrying elsewhere can help
 _COOLDOWN_SECONDS = 60.0  # skip a model this long after a transient error
+_TIMEOUT_MSG = "The assistant took too long to answer. Please try again."
 
 
 def _message_for_status(code: int | None) -> str:
@@ -86,6 +105,9 @@ class GeminiChatSession:
                 code, getattr(exc, "status", None), self.last_model, getattr(exc, "message", None),
             )
             raise ChatError(_message_for_status(code), transient=code in _TRANSIENT_CODES) from None
+        except _TIMEOUT_ERRORS:
+            del self._history[checkpoint:]
+            raise ChatError(_TIMEOUT_MSG, transient=True) from None
         except OSError as exc:  # ConnectionError/TimeoutError are OSError subclasses
             del self._history[checkpoint:]
             logger.error("Gemini network error: %s", type(exc).__name__)
@@ -126,12 +148,18 @@ class GeminiChatSession:
         for i, model in enumerate(models):
             self.last_model = model
             started = self._clock()
+            logger.info("Gemini %s request started", model)
             try:
                 response = self._client.models.generate_content(
                     model=model, contents=self._history, config=self._config,
                 )
                 logger.info("Gemini %s answered in %.1fs", model, self._clock() - started)
                 return response
+            except _TIMEOUT_ERRORS:
+                logger.warning("Gemini %s timed out after %.1fs", model, self._clock() - started)
+                self._cooldown_until[model] = self._clock() + _COOLDOWN_SECONDS
+                if i == len(models) - 1:
+                    raise
             except errors.APIError as exc:
                 logger.info("Gemini %s failed in %.1fs (code=%s)",
                             model, self._clock() - started, getattr(exc, "code", None))

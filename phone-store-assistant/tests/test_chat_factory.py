@@ -48,3 +48,29 @@ def test_invalid_values_rejected(monkeypatch, name, value):
     monkeypatch.setenv(name, value)
     with pytest.raises(ValueError):
         load_settings()
+
+
+def test_gemini_client_is_built_with_request_timeout(monkeypatch):
+    from google import genai
+
+    seen = {}
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            seen.update(kwargs)
+
+    monkeypatch.setattr(genai, "Client", FakeClient)
+    create_chat_session(load_settings(), None)
+    assert seen["http_options"].timeout == 30_000  # SDK takes milliseconds
+
+
+def test_timeout_setting_from_env(monkeypatch):
+    monkeypatch.setenv("GEMINI_TIMEOUT_SECONDS", "12.5")
+    assert load_settings().gemini_timeout_seconds == 12.5
+
+
+@pytest.mark.parametrize("value", ["abc", "0", "-3", "inf", "nan"])
+def test_invalid_timeout_rejected(monkeypatch, value):
+    monkeypatch.setenv("GEMINI_TIMEOUT_SECONDS", value)
+    with pytest.raises(ValueError):
+        load_settings()

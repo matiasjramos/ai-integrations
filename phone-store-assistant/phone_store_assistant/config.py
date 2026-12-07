@@ -35,6 +35,8 @@ class Settings:
     max_tool_iterations: int = 6
     # Used when the primary model is overloaded (503) or rate limited (429).
     gemini_fallback_model: str | None = "gemini-3.5-flash-lite"
+    # Per-request cap for Gemini calls; the SDK has none by default and a stalled call hangs.
+    gemini_timeout_seconds: float = 30.0
     # Parsed GOOGLE_SERVICE_ACCOUNT_JSON (hosted deploys have no key file to point at).
     # repr=False: it holds a private key, so logging Settings must not print it.
     google_service_account_info: dict | None = field(default=None, repr=False)
@@ -69,6 +71,12 @@ def load_settings() -> Settings:
         raise ValueError("MAX_USER_MESSAGES must be an integer") from None
     if max_user_messages < 0:
         raise ValueError("MAX_USER_MESSAGES must be >= 0")
+    try:
+        gemini_timeout = float(_get("GEMINI_TIMEOUT_SECONDS", "30"))
+    except ValueError:
+        raise ValueError("GEMINI_TIMEOUT_SECONDS must be a number") from None
+    if not 0 < gemini_timeout < float("inf"):
+        raise ValueError("GEMINI_TIMEOUT_SECONDS must be > 0")
     public_demo = (_get("PUBLIC_DEMO", "") or "").strip().lower() in _TRUE_VALUES
     account_info = None
     raw_account = _get("GOOGLE_SERVICE_ACCOUNT_JSON")
@@ -86,6 +94,7 @@ def load_settings() -> Settings:
         llm_provider=provider,
         gemini_model=_get("GEMINI_MODEL", "gemini-3.6-flash"),
         gemini_fallback_model=_get("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite"),
+        gemini_timeout_seconds=gemini_timeout,
         max_tool_iterations=max_iterations,
         anthropic_model=_get("CLAUDE_MODEL", "claude-opus-5-5"),
         effort=effort,
