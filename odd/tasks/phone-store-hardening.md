@@ -41,7 +41,7 @@ Finish the phone-store assistant so it behaves reliably both locally and on Stre
 - [x] H1 (bc125e2) Gemini request timeout, with the timeout treated as transient (fallback, then a busy/unreachable `ChatError`), and an INFO log when each request starts. Files: `chat.py`, `gemini_session.py`, tests. Route: delegated writer (2+ non-trivial files).
 - [x] H2 (b2b7804) Model cooldown shared across browser sessions, injected from the cached resources in `app.py`. Route: same writer.
 - [x] H3 (337bc69) Sidebar catalog source: show the configured source (`sheets` or `json`) before the first read, and the source actually used (`sheets`/`fallback json`) afterwards. Route: same writer.
-- [ ] H4 Local verification: full `pytest`, plus a local `streamlit run` smoke test with one real message. Route: inline.
+- [x] H4 Local verification: full `pytest`, plus a local `streamlit run` smoke test with one real message. Route: inline.
 - [ ] H5 Cloud verification after merge: one message from a fresh tab, logs pasted by the user. Then close D3 in `streamlit-cloud-deploy.md` and add the demo link to the README. Route: inline.
 
 ## Acceptance criteria
@@ -68,6 +68,17 @@ Finish the phone-store assistant so it behaves reliably both locally and on Stre
 - Created 2026-12-07 from the Cloud latency investigation (PR #3 timing logs).
 - H1-H3 done in commits bc125e2, b2b7804, 337bc69. Full suite: 168 passed (baseline 151). Timeout is a setting (`GEMINI_TIMEOUT_SECONDS`, default 30), caught as httpx and httpx2 `TimeoutException`.
 
+- H4 verified 2026-12-08 (parent):
+  - `pytest`: 168 passed.
+  - Real session smoke with the local `.env`:
+    - The sidebar label reads `sheets` before the first read.
+    - The A55 answer comes from the Sheet ($599.999, stock 5).
+    - Turns took between 1.0s and 6.8s.
+  - `streamlit run` reports healthy.
+  - AppTest with one real message: no errors, and the sidebar shows `sheets`.
+  - The primary model returned a real 429, the fallback answered in 1.3s, and the sidebar switched to the lite model.
+  - RDD is off (global), so no review ran. Assess: medium, under budget.
+
 ## Next step
 
-H4 local verification (pytest plus a `streamlit run` smoke test).
+H5: push, open a PR, the user merges, then a Cloud check from a fresh tab with the logs pasted here.
