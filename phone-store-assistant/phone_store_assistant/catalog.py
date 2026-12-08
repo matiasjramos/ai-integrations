@@ -96,6 +96,16 @@ class FallbackCatalog:
             return self.fallback.list_products()
 
 
+def catalog_source_label(catalog) -> str:
+    """Sidebar label: the source the next read will use, or the one last used.
+
+    Before the first read of a FallbackCatalog the primary (Sheets) is what will be tried.
+    """
+    if not isinstance(catalog, FallbackCatalog):
+        return "json"
+    return "json (fallback)" if catalog.last_source == "fallback" else "sheets"
+
+
 def search_products(
     products: list[Product],
     brand: str | None = None,

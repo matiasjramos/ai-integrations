@@ -6,7 +6,7 @@ import os
 import streamlit as st
 
 from phone_store_assistant import chat
-from phone_store_assistant.catalog import FallbackCatalog, build_catalog
+from phone_store_assistant.catalog import build_catalog, catalog_source_label
 from phone_store_assistant.chat import ChatError
 from phone_store_assistant.config import load_settings
 from phone_store_assistant.leads import SqliteLeadRepository
@@ -83,8 +83,7 @@ with st.sidebar:
     st.write(f"Provider: `{settings.llm_provider}`")
     # Show the model that actually answered (the fallback may have kicked in).
     st.write(f"Model: `{getattr(session, 'last_model', None) or model}`")
-    source = getattr(catalog, "last_source", None) if isinstance(catalog, FallbackCatalog) else None
-    st.write(f"Catalog source: `{source or 'json'}`")
+    st.write(f"Catalog source: `{catalog_source_label(catalog)}`")
     usage = getattr(session, "usage", None)
     if usage:
         st.write("Token usage")
