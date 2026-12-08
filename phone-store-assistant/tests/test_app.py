@@ -200,3 +200,17 @@ def test_public_demo_hides_leads_and_skips_query(monkeypatch):
     assert len(at.sidebar.expander) == 0
     assert any("private channel" in c.value for c in at.sidebar.caption)
     assert len(at.chat_input) == 1
+
+
+def test_sidebar_shows_json_source_when_sheets_not_configured(monkeypatch):
+    at = _run(monkeypatch, FakeSession())
+    assert "Catalog source: `json`" in " ".join(m.value for m in at.sidebar.markdown)
+
+
+def test_cooldown_store_is_shared_across_browser_sessions(monkeypatch):
+    seen = []
+    monkeypatch.setattr(chat, "create_chat_session",
+                        lambda *a, **k: seen.append(k["cooldowns"]) or FakeSession())
+    AppTest.from_file(str(APP), default_timeout=30).run()
+    AppTest.from_file(str(APP), default_timeout=30).run()  # a second browser session
+    assert len(seen) == 2 and seen[0] is seen[1]

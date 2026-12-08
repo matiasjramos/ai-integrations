@@ -71,10 +71,12 @@ def _build_tool() -> types.Tool:
 
 class GeminiChatSession:
     def __init__(self, client, model: str, executor: ToolExecutor, max_iterations: int,
-                 fallback_model: str | None = None, clock=time.monotonic):
+                 fallback_model: str | None = None, clock=time.monotonic,
+                 cooldowns: dict[str, float] | None = None):
         self._client = client
         self._clock = clock
-        self._cooldown_until: dict[str, float] = {}
+        # Pass one dict to several sessions so a model known to be down is skipped by all.
+        self._cooldown_until: dict[str, float] = {} if cooldowns is None else cooldowns
         self._model = model
         # Tried in order; the fallback only kicks in on transient capacity errors.
         self._models = [model] + ([fallback_model] if fallback_model and fallback_model != model else [])

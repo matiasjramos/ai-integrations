@@ -25,7 +25,8 @@ class ChatSession(Protocol):
     def send(self, user_text: str) -> str: ...
 
 
-def create_chat_session(settings: Settings, executor: ToolExecutor, client=None) -> ChatSession:
+def create_chat_session(settings: Settings, executor: ToolExecutor, client=None,
+                        cooldowns: dict[str, float] | None = None) -> ChatSession:
     # Lazy imports: only the selected provider's SDK is needed at runtime.
     if settings.llm_provider == "claude":
         import anthropic
@@ -48,6 +49,6 @@ def create_chat_session(settings: Settings, executor: ToolExecutor, client=None)
             )),
             settings.gemini_model, executor,
             settings.max_tool_iterations,
-            fallback_model=settings.gemini_fallback_model,
+            fallback_model=settings.gemini_fallback_model, cooldowns=cooldowns,
         )
     raise ValueError(f"Unknown LLM provider: {settings.llm_provider!r}")

@@ -259,3 +259,25 @@ def test_timeout_puts_model_on_cooldown():
     s.send("1")
     s.send("2")
     assert [c["model"] for c in client.calls] == ["gemini-3.8-flash", "fb", "fb"]
+
+
+def test_cooldown_store_is_shared_between_sessions():
+    shared: dict[str, float] = {}
+    clock = Clock()
+    executor = ToolExecutor(Catalog(), SqliteLeadRepository(":memory:"), LogNotifier())
+
+    def make(script):
+        client = FakeClient(script)
+        return GeminiChatSession(client, "gemini-3.8-flash", executor, 6, fallback_model="fb",
+                                 clock=clock, cooldowns=shared), client
+
+    a, client_a = make([overloaded(),
+                        text_reply("from fb")])
+    b, client_b = make([text_reply("also fb")])
+    assert a.send("1") == "from fb"
+    assert b.send("2") == "also fb"
+    assert [c["model"] for c in client_b.calls] == ["fb"]  # skipped the primary straight away
+    clock.now = 61.0  # cooldown expired: primary is tried again
+    b2, client_b2 = make([text_reply("primary")])
+    assert b2.send("3") == "primary"
+    assert client_b2.calls[0]["model"] == "gemini-3.8-flash"
