@@ -6,7 +6,7 @@ import os
 import streamlit as st
 
 from phone_store_assistant import chat
-from phone_store_assistant.catalog import FallbackCatalog, build_catalog
+from phone_store_assistant.catalog import build_catalog, catalog_source_label
 from phone_store_assistant.chat import ChatError
 from phone_store_assistant.config import load_settings
 from phone_store_assistant.leads import SqliteLeadRepository
@@ -39,7 +39,10 @@ def get_resources():
     catalog = build_catalog(settings)
     leads = SqliteLeadRepository(settings.leads_db_path)
     executor = ToolExecutor(catalog, leads, build_notifier(settings))
-    return settings, catalog, leads, executor
+    # Model cooldowns shared by every browser session: one tab learning a model is down
+    # saves the others from paying for the same failed call.
+    cooldowns: dict[str, float] = {}
+    return settings, catalog, leads, executor, cooldowns
 
 
 def _reset() -> None:
@@ -48,7 +51,7 @@ def _reset() -> None:
 
 
 try:
-    settings, catalog, leads, executor = get_resources()
+    settings, catalog, leads, executor, cooldowns = get_resources()
 except ValueError as exc:  # config validation messages are safe (no secrets)
     st.error(f"Configuration error: {exc}")
     st.stop()
@@ -66,7 +69,7 @@ if not _has_api_key(settings.llm_provider):
 
 if "session" not in st.session_state:
     try:
-        st.session_state["session"] = chat.create_chat_session(settings, executor)
+        st.session_state["session"] = chat.create_chat_session(settings, executor, cooldowns=cooldowns)
     except Exception as exc:  # SDK/client setup can fail in many ways; keep the page alive
         logger.error("Chat session construction failed: %s", type(exc).__name__)
         st.error("Could not start the assistant. Check your provider configuration and restart.")
@@ -80,8 +83,7 @@ with st.sidebar:
     st.write(f"Provider: `{settings.llm_provider}`")
     # Show the model that actually answered (the fallback may have kicked in).
     st.write(f"Model: `{getattr(session, 'last_model', None) or model}`")
-    source = getattr(catalog, "last_source", None) if isinstance(catalog, FallbackCatalog) else None
-    st.write(f"Catalog source: `{source or 'json'}`")
+    st.write(f"Catalog source: `{catalog_source_label(catalog)}`")
     usage = getattr(session, "usage", None)
     if usage:
         st.write("Token usage")

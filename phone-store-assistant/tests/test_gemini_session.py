@@ -221,3 +221,63 @@ def test_single_model_503_records_cooldown_and_is_still_tried_next_call():
     clock.now = 10  # still cooling down, but it is the only model: try it anyway
     assert s.send("two") == "ok"
     assert [c["model"] for c in client.calls] == ["gemini-3.8-flash"] * 2
+
+
+def _timeout_error():
+    import httpx
+    return httpx.ReadTimeout("timed out")
+
+
+def test_timeout_on_primary_falls_back(caplog):
+    caplog.set_level("INFO")
+    s, client = session([_timeout_error(), text_reply("hola")], fallback_model="fb")
+    assert s.send("x") == "hola"
+    assert [c["model"] for c in client.calls] == ["gemini-3.8-flash", "fb"]
+    assert "Gemini gemini-3.8-flash request started" in caplog.text
+    assert "Gemini gemini-3.8-flash timed out after" in caplog.text
+
+
+def test_timeout_on_every_model_is_transient_and_rolls_back():
+    s, _ = session([_timeout_error(), _timeout_error()], fallback_model="fb")
+    with pytest.raises(ChatError) as exc:
+        s.send("x")
+    assert exc.value.transient is True
+    assert "too long" in str(exc.value)
+    assert s._history == []
+
+
+def test_httpx2_timeout_is_also_handled():
+    httpx2 = pytest.importorskip("httpx2")
+    s, _ = session([httpx2.ReadTimeout("timed out")])
+    with pytest.raises(ChatError) as exc:
+        s.send("x")
+    assert exc.value.transient is True
+
+
+def test_timeout_puts_model_on_cooldown():
+    s, client = session([_timeout_error(), text_reply("a"), text_reply("b")], fallback_model="fb")
+    s.send("1")
+    s.send("2")
+    assert [c["model"] for c in client.calls] == ["gemini-3.8-flash", "fb", "fb"]
+
+
+def test_cooldown_store_is_shared_between_sessions():
+    shared: dict[str, float] = {}
+    clock = Clock()
+    executor = ToolExecutor(Catalog(), SqliteLeadRepository(":memory:"), LogNotifier())
+
+    def make(script):
+        client = FakeClient(script)
+        return GeminiChatSession(client, "gemini-3.8-flash", executor, 6, fallback_model="fb",
+                                 clock=clock, cooldowns=shared), client
+
+    a, client_a = make([overloaded(),
+                        text_reply("from fb")])
+    b, client_b = make([text_reply("also fb")])
+    assert a.send("1") == "from fb"
+    assert b.send("2") == "also fb"
+    assert [c["model"] for c in client_b.calls] == ["fb"]  # skipped the primary straight away
+    clock.now = 61.0  # cooldown expired: primary is tried again
+    b2, client_b2 = make([text_reply("primary")])
+    assert b2.send("3") == "primary"
+    assert client_b2.calls[0]["model"] == "gemini-3.8-flash"

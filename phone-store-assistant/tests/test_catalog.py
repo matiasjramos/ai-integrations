@@ -6,6 +6,7 @@ import pytest
 from phone_store_assistant import config
 from phone_store_assistant.catalog import (
     CatalogError, FallbackCatalog, JsonCatalog, SheetsCatalog, build_catalog,
+    catalog_source_label,
     find_product, search_products,
 )
 from phone_store_assistant.config import Settings, load_settings
@@ -161,3 +162,20 @@ def test_build_catalog_prefers_inline_credentials(json_path):
     assert both.primary.credentials_info == info
     no_sheet = build_catalog(_settings(json_path, google_service_account_info=info))
     assert isinstance(no_sheet, JsonCatalog)
+
+
+def test_source_label_json_only(json_path):
+    assert catalog_source_label(JsonCatalog(json_path)) == "json"
+
+
+def test_source_label_sheets_before_first_read_and_after_primary(json_path):
+    cat = FallbackCatalog(JsonCatalog(json_path), Boom())
+    assert catalog_source_label(cat) == "sheets"  # nothing read yet
+    cat.list_products()
+    assert catalog_source_label(cat) == "sheets"
+
+
+def test_source_label_marks_fallback(json_path):
+    cat = FallbackCatalog(Boom(), JsonCatalog(json_path))
+    cat.list_products()
+    assert catalog_source_label(cat) == "json (fallback)"
