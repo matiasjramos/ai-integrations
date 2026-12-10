@@ -4,9 +4,9 @@ Small, production-minded projects that connect LLMs to real business tools. Each
 
 ## Projects
 
-| Project                                         | What it does                                                                                                               | Stack                                                                        | Status |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------ |
-| [phone-store-assistant](phone-store-assistant/) | Store chat assistant: answers from a live catalog, detects buying intent, saves the lead and notifies a seller on Telegram | Python, Gemini / Claude tool use, Google Sheets, SQLite, Telegram, Streamlit | Done   |
+| Project                                         | What it does                                                                                                               | Stack                                                                        | Status                                                                            |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| [phone-store-assistant](phone-store-assistant/) | Store chat assistant: answers from a live catalog, detects buying intent, saves the lead and notifies a seller on Telegram | Python, Gemini / Claude tool use, Google Sheets, SQLite, Telegram, Streamlit | Done ([live demo](https://ai-integrations-jrt7hkss3gvmiumjwdgcua.streamlit.app/)) |
 
 ## Principles shared by every project
 

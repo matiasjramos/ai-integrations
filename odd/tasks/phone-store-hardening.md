@@ -42,7 +42,7 @@ Finish the phone-store assistant so it behaves reliably both locally and on Stre
 - [x] H2 (b2b7804) Model cooldown shared across browser sessions, injected from the cached resources in `app.py`. Route: same writer.
 - [x] H3 (337bc69) Sidebar catalog source: show the configured source (`sheets` or `json`) before the first read, and the source actually used (`sheets`/`fallback json`) afterwards. Route: same writer.
 - [x] H4 Local verification: full `pytest`, plus a local `streamlit run` smoke test with one real message. Route: inline.
-- [ ] H5 Cloud verification after merge: one message from a fresh tab, logs pasted by the user. Then close D3 in `streamlit-cloud-deploy.md` and add the demo link to the README. Route: inline.
+- [x] H5 Cloud verification after merge: one message from a fresh tab, logs pasted by the user. Then close D3 in `streamlit-cloud-deploy.md` and add the demo link to the README. Route: inline.
 
 ## Acceptance criteria
 
@@ -79,6 +79,18 @@ Finish the phone-store assistant so it behaves reliably both locally and on Stre
   - The primary model returned a real 429, the fallback answered in 1.3s, and the sidebar switched to the lite model.
   - RDD is off (global), so no review ran. Assess: medium, under budget.
 
+- H5 verified 2026-12-10, after PR #4 merged and the app was rebooted.
+  - One message from a fresh tab:
+    - 3 Gemini calls (1.7s, 1.7s, 1.2s) and 2 Sheets reads (1.1s, 0.5s);
+    - about 6.6s end to end, against about 1 minute (and a hang of more than 2 minutes) before;
+    - the sidebar showed `sheets`;
+    - the A55 answer came from the Sheet ($599.999, 5 units).
+  - The primary model returned no 503 in this run, so the fallback was not exercised on Cloud. It was exercised locally in H4.
+  - The demo link was added to both READMEs, along with failure-mode rows for busy models and timeouts.
+
 ## Next step
 
-H5: push, open a PR, the user merges, then a Cloud check from a fresh tab with the logs pasted here.
+Done. Possible follow-ups:
+
+- harder eval cases;
+- screenshots or a GIF in the README.
