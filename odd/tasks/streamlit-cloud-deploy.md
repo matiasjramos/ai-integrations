@@ -41,7 +41,7 @@ Publish the phone-store assistant on Streamlit Community Cloud so a recruiter ca
 
 - [x] D1 Service account from env JSON (config, catalog, tests). Route: delegated writer (2+ non-trivial files). Commit fce1b8e; parent follow-up c5c7124 keeps the parsed key out of `repr(Settings)`.
 - [x] D2 Message cap + public demo flag (config, app, tests). Route: same delegated writer. Commit 6bfcd77.
-- [ ] D3 README deploy section + `.streamlit/secrets.toml.example`; user deploys and confirms that the app answers from the sheet.
+- [x] D3 README deploy section + `.streamlit/secrets.toml.example`; user deploys and confirms that the app answers from the sheet.
 
 ## Acceptance criteria
 
@@ -78,4 +78,7 @@ Publish the phone-store assistant on Streamlit Community Cloud so a recruiter ca
 
 ## Next step
 
-Push the branch, open PR #2, the user merges, then deploys from main and confirms the app answers from the sheet.
+Done. PR #2 merged, and the app is deployed at https://ai-integrations-jrt7hkss3gvmiumjwdgcua.streamlit.app/.
+
+- It answers from the sheet, and the leads panel is hidden.
+- The slow and hanging replies seen on Cloud were investigated and fixed separately (PRs #3 and #4). See `odd/tasks/phone-store-hardening.md`.

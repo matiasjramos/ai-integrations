@@ -2,6 +2,8 @@
 
 A chat assistant for a phone store. It answers catalog questions from live data, detects real buying intent, saves a lead and pings a seller on Telegram. It runs on Gemini (free tier) or Claude behind one port.
 
+**Live demo:** https://ai-integrations-jrt7hkss3gvmiumjwdgcua.streamlit.app/ (Gemini free tier, catalog from a live Google Sheet, capped messages per session).
+
 > All catalog and lead data in this repo is fake.
 
 ## Problem
@@ -54,6 +56,8 @@ Design choices:
 | Sheets and JSON both down       | Tool returns an error; the model says the catalog is unavailable                                              |
 | Telegram down or unset          | Lead is kept in SQLite; result has `seller_notified: false`                                                   |
 | LLM API error                   | Safe user-facing message (no traceback, no keys); history is rolled back so the conversation stays consistent |
+| Gemini model busy (429/503)     | Falls back to the second model; the busy model is skipped by every session for 60s                            |
+| Gemini request hangs            | Times out after `GEMINI_TIMEOUT_SECONDS` (30s), then falls back; if all models fail, a safe message is shown  |
 | Missing API key                 | The UI shows a setup message instead of crashing                                                              |
 
 ## Setup and run (Windows PowerShell)
